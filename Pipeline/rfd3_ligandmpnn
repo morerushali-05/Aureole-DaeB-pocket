@@ -3,33 +3,20 @@ import json
 import subprocess
 import glob
 
-# =============================================================================
-# PATH CONFIGURATIONS
-# =============================================================================
-# Subfolders containing your freshly converted .pdb files
-MPNN_INPUT_DIR = "/home/s_rushali/Automated/01ligandmpnn/input"
-# The original location containing your individual model .json metadata sheets
-RFD3_RUN3_DIR  = "/home/s_rushali/Automated/00rfd3/input/output/run3"
-# Base destination path for sequence variations output
-BASE_OUTPUT_DIR = "/home/s_rushali/Automated/01ligandmpnn/output/run3"
-# Directory where LigandMPNN operates
+MPNN_INPUT_DIR = "/path/.../01ligandmpnn/input"
+RFD3_RUN3_DIR  = "/path/.../00rfd3/input/output/run1"
+BASE_OUTPUT_DIR = "/path/.../01ligandmpnn/output/run3"
 LIGAND_MPNN_DIR = "/opt/LigandMPNN"
 
 os.makedirs(BASE_OUTPUT_DIR, exist_ok=True)
 
-
 def parse_fixed_residues_from_model_json(json_path):
-    """
-    Parses all dynamic mapped entries inside the individual model's 
-    specific companion JSON file regardless of key indexing variations.
-    """
     try:
         with open(json_path, "r") as f:
             data = json.load(f)
 
         index_map = data.get("diffused_index_map", {})
         
-        # Gather all residues listed under the mapping dictionary
         mapped_residues = []
         for val in index_map.values():
             clean_val = str(val).strip()
@@ -47,7 +34,6 @@ def main():
     print("Running Pair-Matched Model Level LigandMPNN Production Pipeline...")
     print("-" * 80)
 
-    # 1. Read through your prepared PDB structure folders
     subfolders = sorted([d for d in os.listdir(MPNN_INPUT_DIR) 
                          if os.path.isdir(os.path.join(MPNN_INPUT_DIR, d))])
     
@@ -76,13 +62,10 @@ def main():
         print(f"    Redesign Output Path -> {specific_out_dir}")
         print("="*60)
 
-        # 2. Iterate over individual structural model files sequentially
         for pdb_path in pdb_files:
             pdb_basename = os.path.basename(pdb_path)
             model_name_no_ext, _ = os.path.splitext(pdb_basename)
             
-            # Formulate the target location of its matching metadata twin file
-            # e.g., '08_conc_01_08_0_model_0.json' inside the original run3 subfolder area
             matching_json_name = model_name_no_ext + ".json"
             model_json_path = os.path.join(current_rfd3_dir, matching_json_name)
 
@@ -90,13 +73,11 @@ def main():
                 print(f"    [Skip] Missing companion JSON metadata file for structure variant: {pdb_basename}")
                 continue
 
-            # 3. Pull motif coordinates unique to this single structure variant
             fixed_residues = parse_fixed_residues_from_model_json(model_json_path)
             if not fixed_residues:
                 print(f"    [Skip] Empty or corrupt metadata mapping inside: {matching_json_name}")
                 continue
 
-            # 4. Construct terminal command args matching your target execution configuration
             cmd_args = [
                 "python", "run.py",
                 "--model_type", "ligand_mpnn",
@@ -113,7 +94,6 @@ def main():
             print(f"[>] Designing Structure: {pdb_basename} -> Motifs: {fixed_residues}")
             
             try:
-                # Execution layer passing calls securely into the installation path
                 subprocess.run(cmd_args, cwd=LIGAND_MPNN_DIR, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except subprocess.CalledProcessError as e:
                 print(f"    [-] LigandMPNN execution fault on variant entry: {pdb_basename} (Code {e.returncode})")
