@@ -1,0 +1,148 @@
+import os
+import glob
+
+# =============================================================================
+# PATH CONFIGURATIONS
+# =============================================================================
+# Root directory where your LigandMPNN packed folders are stored
+MPNN_OUTPUT_DIR = "/home/s_rushali/Automated/01ligandmpnn/output/run3"
+
+# Direct target paths for your Boltz run inputs
+BOLTZ_PROTEIN_DIR = "/home/s_rushali/Automated/02boltz2/inputs/proteins"
+BOLTZ_LIGAND_DIR  = "/home/s_rushali/Automated/02boltz2/inputs/ligand"
+
+# Target code for your specific sugar ligand molecule
+LIGAND_RESNAME = "FRU"
+
+# Ensure root target folders exist
+os.makedirs(BOLTZ_PROTEIN_DIR, exist_ok=True)
+os.makedirs(BOLTZ_LIGAND_DIR, exist_ok=True)
+
+# =============================================================================
+# FILE ATOM SEPARATION SPLITTER ENGINE
+# =============================================================================
+def split_pdb_components(input_pdb, output_protein, output_ligand):
+    """
+    Parses a combined PDB file line-by-line. Standard ATOM rows are written 
+    to the protein file, and HETATM rows matching LIGAND_RESNAME are written 
+    to the ligand file.
+    """
+    protein_lines = []
+    ligand_lines = []
+    
+    try:
+        with open(input_pdb, 'r') as f:
+            for line in f:
+                # Check for standard protein backbone and sidechain records
+                if line.startswith("ATOM"):
+                    protein_lines.append(line)
+                
+                # Check for small molecule ligand rows matching target signature
+                elif line.startswith("HETATM"):
+                    # Residue name is strictly located between columns 17-20 in standard PDB layouts
+                    res_name_field = line[17:20].strip().upper()
+                    if res_name_field == LIGAND_RESNAME:
+                        ligand_lines.append(line)
+                    else:
+                        # Fallback: keep water or other heteroatoms with the protein if needed,
+                        # or ignore them. Standard practice for Boltz is ignoring non-ligand HETATMs.
+                        pass
+                        
+                # Keep standard termination indicators for structural integrity
+                elif line.startswith("TER") or line.startswith("END"):
+                    if protein_lines and not line.startswith("END"):
+                        protein_lines.append(line)
+        
+        # Append clean ending anchors to both streams if files contain data
+        if protein_lines and not protein_lines[-1].startswith("END"):
+            protein_lines.append("END\n")
+        if ligand_lines and not ligand_lines[-1].startswith("END"):
+            ligand_lines.append("END\n")
+
+        # Write clean protein file
+        if protein_lines:
+            with open(output_protein, 'w') as f:
+                f.writelines(protein_lines)
+                
+        # Write clean ligand file
+        if ligand_lines:
+            with open(output_ligand, 'w') as f:
+                f.writelines(ligand_lines)
+                
+        return len(protein_lines) > 0, len(ligand_lines) > 0
+        
+    except Exception as e:
+        print(f" Error splitting file components on {os.path.basename(input_pdb)}: {e}")
+        return False, False
+
+# =============================================================================
+# MAIN BATCH PROCESSING LAYER
+# =============================================================================
+def main():
+    print(" Starting Structural Component Separation for Boltz Pipeline...")
+    print("-" * 80)
+    
+    # Identify unique LigandMPNN run folder outputs
+    mpnn_folders = sorted([d for d in os.listdir(MPNN_OUTPUT_DIR) 
+                           if os.path.isdir(os.path.join(MPNN_OUTPUT_DIR, d))])
+    
+    if not mpnn_folders:
+        print(f" Error: No folders discovered in {MPNN_OUTPUT_DIR}")
+        return
+
+    print(f"Discovered {len(mpnn_folders)} subfolder grids to process.\n")
+    total_processed = 0
+
+    for folder_name in mpnn_folders:
+        # Construct path to the explicit 'packed' directory inside this run folder
+        packed_dir = os.path.join(MPNN_OUTPUT_DIR, folder_name, "packed")
+        
+        if not os.path.exists(packed_dir):
+            print(f" Skipping folder {folder_name}: 'packed' directory not found.")
+            continue
+            
+        pdb_files = sorted(glob.glob(os.path.join(packed_dir, "*.pdb")))
+        if not pdb_files:
+            print(f" No .pdb structures found inside {folder_name}/packed/. Skipping.")
+            continue
+
+        # Set up isolated, mirrored output subdirectories for proteins and ligands
+        folder_protein_out = os.path.join(BOLTZ_PROTEIN_DIR, folder_name)
+        folder_ligand_out  = os.path.join(BOLTZ_LIGAND_DIR, folder_name)
+        
+        os.makedirs(folder_protein_out, exist_ok=True)
+        os.makedirs(folder_ligand_out, exist_ok=True)
+
+        print(f" Separating targets in folder: {folder_name}")
+        print(f"   Source Path: {packed_dir} ({len(pdb_files)} structures)")
+        
+        successful_splits = 0
+        for pdb_path in pdb_files:
+            pdb_basename = os.path.basename(pdb_path)
+            
+            # Formulate the targeted naming schemes for your isolated files
+            protein_filename = pdb_basename.replace("_packed_", "_protein_")
+            ligand_filename  = pdb_basename.replace("_packed_", "_ligand_")
+            
+            out_protein_path = os.path.join(folder_protein_out, protein_filename)
+            out_ligand_path  = os.path.join(folder_ligand_out, ligand_filename)
+            
+            prot_ok, lig_ok = split_pdb_components(pdb_path, out_protein_path, out_ligand_path)
+            if prot_ok and lig_ok:
+                successful_splits += 1
+                total_processed += 1
+            else:
+                # Clean up empty files if splitting returned anomalous parameters
+                if os.path.exists(out_protein_path) and os.path.getsize(out_protein_path) == 0:
+                    os.remove(out_protein_path)
+                if os.path.exists(out_ligand_path) and os.path.getsize(out_ligand_path) == 0:
+                    os.remove(out_ligand_path)
+
+        print(f"Successfully extracted {successful_splits} clean protein & ligand pairs.\n")
+
+    print("-" * 80)
+    print(f"[Extraction Complete] Finished processing! {total_processed} separate structural files prepared.")
+
+if __name__ == "__main__":
+    main()
+
