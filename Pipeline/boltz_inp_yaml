@@ -1,0 +1,162 @@
+import glob  # Import glob to automatically list files using wildcard matching
+import os  # Import OS module to handle file paths, directory checks, and folder creation
+import yaml  # Import PyYAML to generate properly formatted YAML files
+from Bio.PDB import PDBParser  # Import PDBParser from Biopython to read PDB structures
+from Bio.SeqUtils import seq1  # Import seq1 to convert 3-letter amino acid codes to 1-letter codes
+
+# Define the absolute directory path where your input LigandMPNN PDB files are stored
+PDB_DIR = "/home/s_rushali/LigandMPNN/Outputs/09_03_10/packed"
+
+# Define the custom absolute directory path where your output Boltz YAML files will be saved
+OUT_DIR = "/home/s_rushali/Boltz2/inputs/fructose/09_03_10"  # Update this path to your desired output location for YAML files
+
+# Use glob to scan the directory and find all available .pdb files automatically
+SEARCH_PATTERN = os.path.join(PDB_DIR, "*.pdb")  # Create matching pattern string
+PDB_FILES_PATHS = glob.glob(SEARCH_PATTERN)  # Retrieve list of full system paths for matching files
+
+
+# Define a function to extract the 1-letter FASTA sequence from the first available chain in the PDB file
+def extract_first_chain_sequence(pdb_path):
+    parser = PDBParser(
+        QUIET=True
+    )  # Initialize PDB parser and suppress structural warnings
+    structure = parser.get_structure(
+        "protein", pdb_path
+    )  # Load the PDB file geometry into a Biopython object
+
+    # Use a generator to get the very first model inside the structure object
+    first_model = next(structure.get_models())
+
+    # Dynamically grab the absolute first chain item listed inside that model to bypass hardcoded 'A' string checks
+    first_chain = next(first_model.get_chains())
+
+    amino_acids = []  # Initialize an empty list to store single-letter amino acid characters
+
+    # Iterate through every residue item found inside this dynamic chain target
+    for residue in first_chain:
+        # Filter out heteroatoms, water, or ligands by checking for standard residue spacing (" ")
+        if residue.id[0] == " ":
+            try:
+                amino_acids.append(
+                    seq1(residue.get_resname())
+                )  # Convert 3-letter code (e.g., ALA) to 1-letter (A) and add to list
+            except Exception:
+                pass  # Ignore and skip any invalid or unrecognized residue types
+
+    # Raise an error if the chain was completely empty of valid amino acid residues
+    if not amino_acids:
+        raise ValueError("No valid amino acid residues found in the first chain")
+
+    return "".join(
+        amino_acids
+    )  # Merge the list of characters into a single continuous sequence string
+
+
+# Define the main execution loop of the script
+def main():
+    print(
+        f"=== Scanning Directory: {PDB_DIR} ==="
+    )  # Print scanning start notification
+    print(
+        f"=== Found {len(PDB_FILES_PATHS)} PDB file(s) to process ==="
+    )  # Print the quantity of files found by glob
+    print(
+        f"=== Target Output Directory: {OUT_DIR} ===\n"
+    )  # Print destination directory header
+
+    # Halt execution early if the scanner finds zero PDB files in the source path
+    if not PDB_FILES_PATHS:
+        print(
+            "[ERROR] No .pdb files found in the directory! Exiting."
+        )  # Print error warning
+        return  # Stop function execution
+
+    # Automatically create the destination output folder structure if it does not already exist on disk
+    if not os.path.exists(OUT_DIR):
+        os.makedirs(OUT_DIR)  # Create missing parent/child folders recursively
+        print(
+            f"[INFO] Created missing output directory: {OUT_DIR}\n"
+        )  # Print statement confirming directory creation
+
+    # Loop through each full PDB file path found during the directory scan
+    for pdb_path in PDB_FILES_PATHS:
+        file_name = os.path.basename(
+            pdb_path
+        )  # Isolate just the filename string from the complete system path
+
+        try:
+            print(
+                f"[FETCHING] Reading PDB structure from: {file_name}"
+            )  # Print status statement showing fetching has started
+
+            protein_seq = extract_first_chain_sequence(
+                pdb_path
+            )  # Call extraction function to parse and get the sequence string
+
+            print(
+                f"   ↳ Extracted Sequence ({len(protein_seq)} AA): {protein_seq[:30]}...{protein_seq[-10:]}"
+            )  # Print the sequence length along with a preview snippet of its start and end
+
+            # Build the Python dictionary object matching the exact template layout required by Boltz
+            yaml_data = {
+                "version": 1,  # Set Boltz schema version parameter
+                "sequences": [  # Open the sequences block
+                    {
+                        "protein": {  # Configure the protein entity properties
+                            "id": "A",  # Keep the designated chain ID as A for Boltz structure submission
+                            "sequence": protein_seq,  # Inject the freshly extracted sequence string here
+                        }
+                    },
+                    {
+                        "ligand": {  # Configure the static target ligand configuration block
+                            "id": "L",  # Keep the ligand reference ID as L
+                            "smiles": "C1[C@H]([C@H]([C@@H](C(O1)(CO)O)O)O)O",  # Set static Fructose SMILES string
+                        }
+                    },
+                ],
+                "properties": [  # Open properties block to instruct prediction parameters
+                    {
+                        "affinity": {  # Define affinity targeting parameter
+                            "binder": "L"  # Define ligand L as the active binder to evaluate
+                        }
+                    }
+                ],
+            }
+
+            output_yaml_name = file_name.replace(
+                ".pdb", ".yaml"
+            )  # Replace the .pdb file extension with a .yaml extension for output
+            output_yaml_path = os.path.join(
+                OUT_DIR, output_yaml_name
+            )  # Build absolute destination file path inside OUT_DIR for saving the YAML
+
+            print(
+                f"   ↳ [REPLACING] Injecting sequence into template for {output_yaml_name}"
+            )  # Print statement confirming substitution step
+
+            # Open a new file write stream at the target output path location
+            with open(output_yaml_path, "w") as yaml_file:
+                yaml.dump(
+                    yaml_data,
+                    yaml_file,
+                    sort_keys=False,
+                    default_flow_style=False,
+                )  # Write ordered YAML contents without alphabetic sorting or inline line breaks
+
+            print(
+                f"[SUCCESS] Saved input file to: {output_yaml_path}\n"
+            )  # Print confirmation showing completion for this file
+
+        except Exception as e:
+            print(
+                f"[ERROR] Failed to process file {file_name}. Reason: {e}\n"
+            )  # Print structural error descriptions if a step fails
+
+    print(
+        "=== All files processed successfully ==="
+    )  # Print concluding execution status message
+
+
+# Check if the script is being executed directly rather than imported
+if __name__ == "__main__":
+    main()  # Run the main function loop
