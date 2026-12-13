@@ -27,6 +27,7 @@ Outline the folder organisation.
 - [ ] boltz_inp_yaml
 - [ ] multi_yaml_boltz
 - [ ] multi_pdb_gnina
+- [ ] autobox_extraction_gnina
 
 ## 6. Dependencies & Environment
 Listing required Python packages, structural modeling tools, and software versions needed to reproduce the analyses.
