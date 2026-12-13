@@ -3,9 +3,8 @@ import matplotlib.pyplot as plt
 import glob
 import os
 
-# --- 1. SETUP ---
-input_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/03_pt_lig_mn/04_H_bond_angle_distance/01_output/fru/00_residue_tracking"
-plot_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/03_pt_lig_mn/04_H_bond_angle_distance/02_plots/fru/00_heatmaps"
+input_dir = "/path/.../00_residue_tracking"
+plot_dir = "/path/.../00_heatmaps"
 os.makedirs(plot_dir, exist_ok=True)
 
 dat_files = glob.glob(f"{input_dir}/*.dat")
@@ -15,18 +14,14 @@ print(f"Generating hexagonal heatmaps for {len(dat_files)} interactions...")
 for file_path in dat_files:
     df = pd.read_csv(file_path, sep='\t')
     
-    # --- NEW FILTER: DROP NAN ANGLES ---
-    # This removes frames where no hydrogen was found (acceptor-only cases)
     plot_df = df.dropna(subset=['Angle'])
 
-    # Skip plotting if the entire file has no valid angles (prevents blank graphs)
     if plot_df.empty:
-        # Optional: print(f"Skipping {os.path.basename(file_path)} - No angle data")
+        print(f"Skipping {os.path.basename(file_path)} - No angle data")
         continue
 
     raw_label = os.path.basename(file_path).replace(".dat", "")
 
-    # --- 2. REFINED TITLE LOGIC ---
     parts = raw_label.split("_to_")
     
     if "LIG" in parts[0]:
@@ -45,7 +40,6 @@ for file_path in dat_files:
 
     custom_title = f"{prot_res} [{prot_atom}] — [{lig_atom}] Fru"
 
-    # --- 3. PLOTTING ---
     plt.figure(figsize=(6, 5))
     
     plt.hexbin(plot_df['Distance'], plot_df['Angle'], 
@@ -58,7 +52,6 @@ for file_path in dat_files:
     plt.xlabel("Distance (Å)", fontsize=10)
     plt.ylabel("Angle (°)", fontsize=10)
     
-    # Guide Lines
     plt.axvline(x=3.5, color='white', linestyle='--', alpha=0.4)
     plt.axhline(y=120, color='white', linestyle='--', alpha=0.4)
     
