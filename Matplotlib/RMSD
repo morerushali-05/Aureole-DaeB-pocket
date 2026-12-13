@@ -1,57 +1,26 @@
-import matplotlib.pyplot as plt # Main library used for creating all types of plots and graphs
-import numpy as np              # Used to load and manipulate the numerical data from your .dat files
-import os                       # Used for file path management and checking directory contents
+import matplotlib.pyplot as plt 
+import numpy as np              
+import os                       
 
-# -------- Path configuration --------
-# Defines the specific folder where your RMSD .dat files were saved by the previous script
-data_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/01_plots/01_fru_plots"
-
-# -------- Load Data --------
-# np.loadtxt reads the text file and converts it into a numerical matrix (array)
-# This loads the Protein RMSD data: Column 0=Frame, Column 1=Time, Column 2=RMSD
+data_dir = "/path/.../fru_plots"
 data_prot = np.loadtxt(f"{data_dir}/daeb_rmsd.dat")
+data_lig = np.loadtxt(f"{data_dir}/fructose_ligand_rmsd.dat") #also done for allulose
 
-# This loads the Ligand RMSD data: Column 0=Frame, Column 1=Time, Column 2=RMSD
-data_lig = np.loadtxt(f"{data_dir}/fructose_ligand_rmsd.dat")
-
-# -------- Create Plot --------
-# plt.figure sets up the blank canvas; figsize=(10, 6) sets the width and height in inches
 plt.figure(figsize=(10, 6))
 
-# plt.plot draws the line for Protein RMSD
-# data_prot[:, 1] uses Time for the X-axis; data_prot[:, 2] uses RMSD value for the Y-axis
 plt.plot(data_prot[:, 1], data_prot[:, 2], label="Protein Backbone (CA)", color="royalblue", linewidth=1.5)
-
-# plt.plot draws the line for Ligand RMSD on the same graph for easy comparison
-# data_lig[:, 1] uses Time for the X-axis; data_lig[:, 2] uses RMSD value for the Y-axis
 plt.plot(data_lig[:, 1], data_lig[:, 2], label="Fructose Ligand (LIG)", color="crimson", linewidth=1.5)
 
-# -------- Formatting --------
-# plt.xlabel adds a title to the horizontal axis (Time is usually in picoseconds or nanoseconds)
 plt.xlabel("Time (ps)", fontsize=12, fontweight='bold')
-
-# plt.ylabel adds a title to the vertical axis; $\AA$ is the LaTeX code for the Angstrom symbol
 plt.ylabel("RMSD ($\AA$)", fontsize=12, fontweight='bold')
 
-# plt.title adds a main heading at the top of the plot to describe the results
 plt.title("System Stability: Protein vs. Ligand RMSD", fontsize=14, fontweight='bold')
-
-# plt.legend adds a box that links the line colours to the labels we defined in the 'plot' commands
 plt.legend(loc="upper left", fontsize=10)
-
-# plt.grid adds dashed lines in the background to make it easier to read specific values
 plt.grid(True, linestyle="--", alpha=0.6)
-
-# plt.tight_layout automatically adjusts the margins so labels don't get cut off
 plt.tight_layout()
 
-# -------- Save and Show --------
-# plt.savefig exports the graph as a high-quality image file (300 DPI is publication quality)
 plt.savefig(f"{data_dir}/frurmsd_plot_comparison.png", dpi=300)
-
-# plt.show pops up a window on your screen to display the final result immediately
 plt.show()
 
-# Final confirmation message printed in your terminal
 print(f"Plot successfully saved to: {data_dir}/frurmsd_plot_comparison.png")
 
