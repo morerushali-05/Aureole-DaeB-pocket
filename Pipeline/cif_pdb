@@ -1,0 +1,96 @@
+import os
+import re
+import gzip
+from Bio.PDB.MMCIFParser import MMCIFParser
+from Bio.PDB.PDBIO import PDBIO
+
+# =============================================================================
+# PATH CONFIGURATIONS
+# =============================================================================
+RFD3_OUTPUT_DIR = "/home/s_rushali/Automated/00rfd3/input/output/run3"
+MPNN_INPUT_DIR  = "/home/s_rushali/Automated/01ligandmpnn/input"
+
+# Ensure the base input path exists
+os.makedirs(MPNN_INPUT_DIR, exist_ok=True)
+
+# =============================================================================
+# COMPRESSION-AWARE CIF TO PDB FILE CONVERSION ENGINE
+# =============================================================================
+def convert_cif_to_pdb(cif_path, pdb_output_path):
+    """Parses plain or gzipped mmCIF files and rewrites them into PDB format."""
+    try:
+        parser = MMCIFParser(QUIET=True)
+        structure_id = os.path.splitext(os.path.basename(cif_path))[0]
+        
+        # Check if the file is gzipped and read text streams accordingly
+        if cif_path.lower().endswith('.gz'):
+            with gzip.open(cif_path, 'rt', encoding='utf-8') as f:
+                structure = parser.get_structure(structure_id, f)
+        else:
+            with open(cif_path, 'r', encoding='utf-8') as f:
+                structure = parser.get_structure(structure_id, f)
+        
+        io = PDBIO()
+        io.set_structure(structure)
+        io.save(pdb_output_path)
+        return True
+    except Exception as e:
+        print(f"Structural Conversion Error on {os.path.basename(cif_path)}: {e}")
+        return False
+
+# =============================================================================
+# MAIN BATCH LOOPER
+# =============================================================================
+def main():
+    print("Starting Batch RFdiffusion Output CIF-to-PDB Format Conversion...")
+    print("-" * 80)
+    
+    # Identify unique folder targets from run3
+    rfd3_folders = sorted([d for d in os.listdir(RFD3_OUTPUT_DIR) 
+                          if os.path.isdir(os.path.join(RFD3_OUTPUT_DIR, d))])
+    
+    if not rfd3_folders:
+        print(f"Error: No output folders discovered in {RFD3_OUTPUT_DIR}")
+        return
+
+    print(f"Discovered {len(rfd3_folders)} structural subfolders to convert.\n")
+
+    total_converted = 0
+
+    for folder_name in rfd3_folders:
+        current_rfd3_dir = os.path.join(RFD3_OUTPUT_DIR, folder_name)
+        
+        # Track both normal and compressed .cif variants
+        cif_files = sorted([os.path.join(current_rfd3_dir, f) for f in os.listdir(current_rfd3_dir) 
+                            if f.lower().endswith(('.cif', '.cif.gz'))])
+        
+        if not cif_files:
+            continue
+
+        # Build clean mirroring input directory workspaces under ligandmpnn/input/
+        target_mpnn_input_dir = os.path.join(MPNN_INPUT_DIR, folder_name)
+        os.makedirs(target_mpnn_input_dir, exist_ok=True)
+
+        print(f"Converting folder: {folder_name}")
+        print(f"   Input Path:  {current_rfd3_dir}")
+        print(f"   Output Path: {target_mpnn_input_dir}")
+        
+        folder_converted_count = 0
+        for cif_path in cif_files:
+            cif_basename = os.path.basename(cif_path)
+            
+            # Cleanly strip extensions (.cif or .cif.gz) to map to a pure .pdb filename
+            pdb_basename = re.sub(r'\.cif(\.gz)?$', '.pdb', cif_basename, flags=re.IGNORECASE)
+            pdb_output_path = os.path.join(target_mpnn_input_dir, pdb_basename)
+            
+            if convert_cif_to_pdb(cif_path, pdb_output_path):
+                folder_converted_count += 1
+                total_converted += 1
+
+        print(f"Successfully converted {folder_converted_count} structures.\n")
+
+    print("-" * 80)
+    print(f"[Pipeline Complete] Finished processing! {total_converted} total PDB files generated.")
+
+if __name__ == "__main__":
+    main()
