@@ -3,31 +3,21 @@ from MDAnalysis.analysis import rms, align
 import numpy as np
 import os
 
-# 1. Load the system
 u = mda.Universe(
-    "/home/s_rushali/MD_Simulations/02_MD_Outputs/wilddaeb_frup_clean/06_Production_MD/trajectory.pdb",
-    "/home/s_rushali/MD_Simulations/02_MD_Outputs/wilddaeb_frup_clean/06_Production_MD/trajectory.dcd"
+    "/path/.../trajectory.pdb",
+    "/path/.../trajectory.dcd"
 )
 
-# 2. Setup output directory
-output_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/00_scripts/02_rmsf/01_fru_rmsf"
+output_dir = "/path/.../rmsf1"
 os.makedirs(output_dir, exist_ok=True)
 
-# 3. Structural Alignment (CRITICAL for RMSF)
-# RMSF measures fluctuations around an average position. 
-# We MUST align the trajectory to a reference first to remove global tumbling.
-# We align to the protein CA atoms of the first frame.
 average = align.AverageStructure(u, u, select='protein and name CA', ref_frame=0).run()
 ref = average.results.universe
 aligner = align.AlignTraj(u, ref, select='protein and name CA', in_memory=False).run()
 
-# 4. Protein RMSF (Per-Residue)
-# We select CA atoms so we get one value per amino acid residue.
 protein_ca = u.select_atoms("protein and name CA")
 R_prot_rmsf = rms.RMSF(protein_ca).run()
 
-# Save Protein RMSF: 
-# We combine the residue numbers with their respective RMSF values.
 protein_data = np.column_stack((protein_ca.resnums, R_prot_rmsf.results.rmsf))
 np.savetxt(
     os.path.join(output_dir, "daeb_protein_rmsf.dat"),
@@ -35,13 +25,9 @@ np.savetxt(
     header="Residue_Number RMSF(A)"
 )
 
-# 5. Ligand RMSF (Per-Atom)
-# For the ligand, we usually want to see the fluctuation of every single atom.
 ligand = u.select_atoms("resname LIG")
 R_lig_rmsf = rms.RMSF(ligand).run()
 
-# Save Ligand RMSF:
-# We use atom indices here since ligands don't have "residue numbers" like proteins.
 ligand_data = np.column_stack((np.arange(len(ligand)), R_lig_rmsf.results.rmsf))
 np.savetxt(
     os.path.join(output_dir, "fru_ligand_rmsf.dat"),
