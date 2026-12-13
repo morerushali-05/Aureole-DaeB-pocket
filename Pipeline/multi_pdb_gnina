@@ -1,0 +1,107 @@
+import os
+import json
+import subprocess
+import re
+
+# ==================== CONFIGURATION PATHS ====================
+RECEPTOR_BASE = "/home/s_rushali/Automated/03gnina/input/run3/pdb/receptor/fructose"
+AUTOBOX_BASE  = "/home/s_rushali/Automated/03gnina/input/run3/autobox_rfdiff3"
+LIGAND_PATH   = "/home/s_rushali/Automated/03gnina/input/ligands/fructose.sdf"
+JSON_BASE     = "/home/s_rushali/Automated/00rfd3/output/run3"
+OUTPUT_BASE   = "/home/s_rushali/Automated/03gnina/output/run3"
+
+def extract_flex_residues(json_path):
+    try:
+        with open(json_path, 'r') as f:
+            data = json.load(f)
+        
+        index_map = data.get("diffused_index_map", {})
+        flex_list = []
+        for val in index_map.values():
+            match = re.match(r"([A-Za-z]+)([0-9]+)", val)
+            if match:
+                chain, resnum = match.groups()
+                flex_list.append(f"{chain}:{resnum}")
+            else:
+                flex_list.append(val)
+                
+        return ",".join(flex_list)
+    except Exception as e:
+        print(f"Error parsing JSON {json_path}: {e}")
+        return None
+
+def main():
+    if not os.path.exists(RECEPTOR_BASE):
+        print(f"Base receptor path does not exist: {RECEPTOR_BASE}")
+        return
+
+    subfolders = [d for d in os.listdir(RECEPTOR_BASE) if os.path.isdir(os.path.join(RECEPTOR_BASE, d))]
+    print(f"Found {len(subfolders)} subfolders to process inside receptor base directory.\n")
+
+    for subfolder in sorted(subfolders):
+        current_receptor_dir = os.path.join(RECEPTOR_BASE, subfolder)
+        receptor_files = [f for f in os.listdir(current_receptor_dir) if f.endswith('_protein.pdb')]
+        
+        if not receptor_files:
+            continue
+
+        print(f"--- Processing folder: {subfolder} ({len(receptor_files)} files) ---")
+        
+        current_autobox_dir = os.path.join(AUTOBOX_BASE, subfolder)
+        current_json_dir    = os.path.join(JSON_BASE, subfolder)
+        current_output_dir  = os.path.join(OUTPUT_BASE, subfolder)
+        
+        os.makedirs(current_output_dir, exist_ok=True)
+
+        for rec_file in receptor_files:
+            match = re.match(r"((\d+_conc_\d+_\d+_\d+_model_(\d+))_model_\d+_protein\.pdb)", rec_file)
+            if not match:
+                print(f" Could not parse naming prefix pattern for: {rec_file}. Skipping.")
+                continue
+                
+            prefix_for_json = match.group(2) 
+            
+            short_id_match = re.search(r"(\d+_\d+_model_\d+)", prefix_for_json)
+            short_id = short_id_match.group(1) if short_id_match else prefix_for_json
+
+            receptor_path = os.path.join(current_receptor_dir, rec_file)
+            json_path     = os.path.join(current_json_dir, f"{prefix_for_json}.json")
+            autobox_path  = os.path.join(current_autobox_dir, f"{prefix_for_json}_ligand.pdb")
+
+            if not os.path.exists(json_path):
+                print(f"   JSON mapping file not found: {json_path}. Skipping.")
+                continue
+            if not os.path.exists(autobox_path):
+                print(f"   Autobox ligand file not found: {autobox_path}. Skipping.")
+                continue
+
+            flex_res_str = extract_flex_residues(json_path)
+            if not flex_res_str:
+                print(f"   Failed to extract flexible residue map for {prefix_for_json}. Skipping.")
+                continue
+
+            out_sdf  = os.path.join(current_output_dir, f"1_{short_id}_fru1.sdf")
+            out_flex = os.path.join(current_output_dir, f"{short_id}_fru1_flex.pdb")
+
+            gnina_cmd = [
+                "gnina",
+                "-r", receptor_path,
+                "-l", LIGAND_PATH,
+                "--flexres", flex_res_str,
+                "--autobox_ligand", autobox_path,
+                "--exhaustiveness", "64",
+                "-o", out_sdf,
+                "--out_flex", out_flex
+            ]
+
+            print(f"   Running GNINA for: {short_id} (Subfolder: {subfolder})")
+            
+            try:
+                result = subprocess.run(gnina_cmd, check=True, capture_output=True, text=True)
+                print(f"  Successfully finished docking for {short_id}\n")
+            except subprocess.CalledProcessError as e:
+                print(f"  GNINA execution failed for {short_id}")
+                print(f"  Error Details:\n{e.stderr}\n")
+
+if __name__ == "__main__":
+    main()
