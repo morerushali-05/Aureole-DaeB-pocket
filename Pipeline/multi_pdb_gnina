@@ -3,12 +3,11 @@ import json
 import subprocess
 import re
 
-# ==================== CONFIGURATION PATHS ====================
-RECEPTOR_BASE = "/home/s_rushali/Automated/03gnina/input/run3/pdb/receptor/fructose"
-AUTOBOX_BASE  = "/home/s_rushali/Automated/03gnina/input/run3/autobox_rfdiff3"
-LIGAND_PATH   = "/home/s_rushali/Automated/03gnina/input/ligands/fructose.sdf"
-JSON_BASE     = "/home/s_rushali/Automated/00rfd3/output/run3"
-OUTPUT_BASE   = "/home/s_rushali/Automated/03gnina/output/run3"
+RECEPTOR_BASE = "/path/.../pdb/receptor"
+AUTOBOX_BASE  = "/path/.../autobox_rfdiff3"
+LIGAND_PATH   = "/path/.../ligands/fructose.sdf"
+JSON_BASE     = "/path/.../output/run1"
+OUTPUT_BASE   = "/path/.../03gnina/output/run1"
 
 def extract_flex_residues(json_path):
     try:
