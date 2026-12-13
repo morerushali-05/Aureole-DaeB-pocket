@@ -1,0 +1,60 @@
+import MDAnalysis as mda
+from MDAnalysis.analysis import rms
+import numpy as np
+import os
+
+# 1. Load the molecular system (topology and trajectory)
+# The PDB provides atom names/residues; the DCD provides coordinates over time
+u = mda.Universe(
+    "/home/s_rushali/MD_Simulations/02_MD_Outputs/wilddaeb_frup_clean/06_Production_MD/trajectory.pdb",
+    "/home/s_rushali/MD_Simulations/02_MD_Outputs/wilddaeb_frup_clean/06_Production_MD/trajectory.dcd"
+)
+
+# 2. Setup output directory
+# 'exist_ok=True' prevents errors if the folder already exists
+output_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/00_scripts/01_rmsd/01_fru_rmsd"
+os.makedirs(output_dir, exist_ok=True)
+
+# 3. Protein Backbone RMSD calculation
+# We select Alpha Carbons (CA) to monitor the global stability of the protein fold
+protein_ca = u.select_atoms("protein and name CA")
+
+# rms.RMSD(analysis_atoms, reference_atoms, ref_frame=0)
+# This aligns the trajectory to the first frame (0) to remove global rotation/translation
+R_prot = rms.RMSD(protein_ca, protein_ca, ref_frame=0)
+R_prot.run()
+
+# Save Protein RMSD: 
+# Column 0 is Frame index, Column 2 is the RMSD value in Angstroms
+# Using R_prot.results.rmsd for MDAnalysis 2.0+ compatibility
+np.savetxt(
+    os.path.join(output_dir, "daeb_protein_rmsd.dat"),
+    R_prot.results.rmsd[:, [0, 2]],
+    header="Frame Protein_CA_RMSD(A)"
+)
+
+# 4. Ligand RMSD relative to the Protein (Binding Stability)
+# IMPORTANT: To see if the ligand drifts in the pocket, we fit the protein 
+# backbone but calculate the displacement for the ligand without a second fit.
+# select: atoms used for rotational/translational alignment (Protein CA)
+# groupselections: specific group to calculate RMSD for (Ligand)
+ligand_selection = "resname LIG"
+
+R_lig = rms.RMSD(u, u, 
+                 select="protein and name CA", 
+                 groupselections=[ligand_selection], 
+                 ref_frame=0)
+R_lig.run()
+
+# Save Ligand RMSD: 
+# Column 0: Frame
+# Column 2: Protein fit RMSD (same as R_prot above)
+# Column 3: Ligand RMSD (displacement of ligand within the protein pocket)
+np.savetxt(
+    os.path.join(output_dir, "fructose_ligand_rmsd.dat"),
+    R_lig.results.rmsd[:, [0, 3]],
+    header="Frame Ligand_RMSD_Rel_to_Prot(A)"
+)
+
+print(f"RMSD calculation complete! Files saved in: {output_dir}")
+
