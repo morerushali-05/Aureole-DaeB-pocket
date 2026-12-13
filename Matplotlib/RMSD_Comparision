@@ -1,42 +1,30 @@
-import matplotlib.pyplot as plt # Main library used for creating all types of plots and graphs
-import numpy as np              # Used to load and manipulate the numerical data from your .dat files
-import os                       # Used for file path management and checking directory contents
+import matplotlib.pyplot as plt 
+import numpy as np              
+import os                       
 
-# -------- Path configuration --------
-fru_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/01_plots/01_fru_plots"
-psi_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/01_plots/02_psi_plots"
+fru_dir = "/path/.../01_fru_plots"
+psi_dir = "/path/.../02_psi_plots"
 
-# -------- Load Data --------
-# Loads Enzyme RMSD from Fructose simulation (Columns: Time, RMSD)
 DaeB_fru_data = np.loadtxt(f"{fru_dir}/daeb_rmsd.dat")
-
-# Loads Enzyme RMSD from the separate Allulose (psicose) simulation
 DaeB_psi_data = np.loadtxt(f"{psi_dir}/daeb_rmsd.dat")
 
-# Loads Ligand RMSD data streams
 D_fructose_data = np.loadtxt(f"{fru_dir}/fructose_ligand_rmsd.dat")
 D_allulose_data = np.loadtxt(f"{psi_dir}/psicose_ligand_rmsd.dat")
 
-# -------- Create Plot --------
-# Re-proportioned dimensions slightly to elegantly fit an external legend block
 fig, ax = plt.subplots(figsize=(14, 9))
 
-# 1. Enzyme Backbones (Thicker lines for macro-structural global stability)
 ax.plot(DaeB_fru_data[:, 1], DaeB_fru_data[:, 2], 
         label="DaeB (D-Fructose-Bound Backbone)", color="black", linewidth=2.5, linestyle="-")
 
-# CHANGED: Updated color to a crisp light black/charcoal line (#333333)
 ax.plot(DaeB_psi_data[:, 1], DaeB_psi_data[:, 2], 
         label="DaeB (D-Allulose-Bound Backbone)", color="#333333", linewidth=2.5, linestyle="--")
 
-# 2. Ligands (Thinner lines for localized pocket drift comparison)
 ax.plot(D_fructose_data[:, 1], D_fructose_data[:, 2], 
         label="D-fructose Ligand", color="royalblue", linestyle="-", linewidth=1.5)
 
 ax.plot(D_allulose_data[:, 1], D_allulose_data[:, 2], 
         label="D-allulose Ligand", color="crimson", linestyle="-", linewidth=1.5)
 
-# -------- Formatting --------
 ax.set_xlabel("Time (ns)", fontsize=18, fontweight='bold', labelpad=15)
 ax.set_ylabel("RMSD ($\AA$)", fontsize=18, fontweight='bold', labelpad=15)
 
@@ -45,17 +33,14 @@ ax.set_title("RMSD Stability Comparison: DaeB ", fontsize=20, fontweight='bold',
 ax.tick_params(axis='x', labelsize=18)
 ax.tick_params(axis='y', labelsize=18)
 
-# FIXED: Moved legend panel completely outside the plot box to the right side
 leg = ax.legend(bbox_to_anchor=(1.02, 1.0), loc="upper left", fontsize=14, framealpha=1.0, edgecolor='black')
 leg.get_frame().set_linewidth(1.5)
 
 ax.grid(True, linestyle="--", alpha=0.5)
 ax.set_axisbelow(True)
 
-# Adjusts margins automatically to ensure the outside legend panel is fully visible
 plt.tight_layout()
 
-# -------- Save and Show --------
 output_dir = "/home/s_rushali"
 os.makedirs(output_dir, exist_ok=True)
 
