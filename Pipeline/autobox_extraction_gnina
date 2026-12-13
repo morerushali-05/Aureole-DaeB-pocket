@@ -1,0 +1,63 @@
+import os
+from Bio.PDB.MMCIFParser import MMCIFParser
+from Bio.PDB.PDBIO import PDBIO, Select
+
+# Define paths
+INPUT_DIR = "/home/s_rushali/Automated/00rfd3/input/output/09_output03_10"
+OUTPUT_DIR = "/home/s_rushali/Automated/03gnina/input/09_03_10/inputs/autobox"
+LIGAND_NAME = "FRU"
+
+# Create output folder if it doesn't exist
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+# Selection class to isolate ONLY the ligand of interest
+class LigandSelect(Select):
+    def __init__(self, resname):
+        self.resname = resname
+
+    def accept_residue(self, residue):
+        # Keeps residue only if its name matches LIGAND_NAME
+        return residue.get_resname().strip() == self.resname
+
+def process_cif_files():
+    parser = MMCIFParser(QUIET=True)
+    io = PDBIO()
+    
+    # Filter files to only look at .cif formats
+    cif_files = [f for f in os.listdir(INPUT_DIR) if f.endswith('.cif')]
+    
+    if not cif_files:
+        print(f"No .cif files found in {INPUT_DIR}")
+        return
+
+    print(f"Found {len(cif_files)} .cif files. Extracting ligand '{LIGAND_NAME}'...")
+
+    for file_name in cif_files:
+        input_path = os.path.join(INPUT_DIR, file_name)
+        
+        # Define output path (replaces .cif with _ligand.pdb)
+        output_file_name = file_name.replace(".cif", "_ligand.pdb")
+        output_path = os.path.join(OUTPUT_DIR, output_file_name)
+        
+        try:
+            # Parse the CIF file structure
+            structure = parser.get_structure(file_name, input_path)
+            
+            # Select structure and apply ligand-specific filter
+            io.set_structure(structure)
+            io.save(output_path, select=LigandSelect(LIGAND_NAME))
+            
+            # Double check if anything was written (in case ligand wasn't in that file)
+            if os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+                print(f"Successfully created: {output_file_name}")
+            else:
+                if os.path.exists(output_path):
+                    os.remove(output_path) # Remove empty file
+                print(f" Warning: Ligand '{LIGAND_NAME}' not found in {file_name}")
+                
+        except Exception as e:
+            print(f"Error processing {file_name}: {str(e)}")
+
+if __name__ == "__main__":
+    process_cif_files()
+
