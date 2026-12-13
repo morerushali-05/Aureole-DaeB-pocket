@@ -1,78 +1,39 @@
-import matplotlib.pyplot as plt # Main library used for creating all types of plots and graphs
-import numpy as np              # Used to load and manipulate the numerical data from your .dat files
-import os                       # Used for file path management and checking directory contents
+import matplotlib.pyplot as plt 
+import numpy as np              
+import os                       
 
-# -------- Path configuration --------
-# Defines the folder where your Fructose RMSF data is stored
-fru_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/01_plots/01_fru_plots"
-# Defines the folder where your Psicose RMSF data is stored
-psi_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/01_plots/02_psi_plots"
-# Defines the output folder for the new combined and labelled plot
-output_dir = "/home/s_rushali/MD_Simulations/03_MD_Analysis/01_plots/03_combine_plots"
+fru_dir = "/path/.../01_fru_plots"
+psi_dir = "/path/.../02_psi_plots"
+output_dir = "/path/.../03_combine_plots"
 
-# -------- Load Data --------
-# Loads the Fructose RMSF data: Column 0 is Residue ID, Column 1 is the RMSF value
 data_fru = np.loadtxt(f"{fru_dir}/daebfru_rmsf.dat")
-# Loads the Psicose RMSF data: Column 0 is Residue ID, Column 1 is the RMSF value
 data_psi = np.loadtxt(f"{psi_dir}/daebpsi_rmsf.dat")
 
-# -------- Define Active Site Residues --------
 # List of the residue numbers provided (Metal-binding and Substrate-binding)
 # Tyr6, Trp14, Ile66, Thr107, Trp112, Glu150, Glu156, Asp183, His186, His209, Arg215, Glu244, Phe246
 active_site = [6, 14, 66, 107, 112, 150, 156, 183, 186, 209, 215, 244, 246]
 
-# -------- Create Plot --------
-# plt.figure sets up a wide canvas (14x7) to ensure labels are not too crowded
 plt.figure(figsize=(14, 7))
-
-# plt.plot draws the fluctuation line for the Fructose system in Green
 plt.plot(data_fru[:, 0], data_fru[:, 1], color="forestgreen", linewidth=1.2, label="DaeB with D-fructose", alpha=0.7)
-
-# plt.plot draws the fluctuation line for the Psicose system in Red
 plt.plot(data_psi[:, 0], data_psi[:, 1], color="crimson", linewidth=1.2, label="DaeB with D-allulose", alpha=0.7)
 
-# -------- Label Active Site Residues --------
-# Loop through each residue number in our active_site list
 for res in active_site:
-    # plt.axvline draws a vertical dotted line at the exact X-coordinate of the residue
     plt.axvline(x=res, color='black', linestyle=':', linewidth=0.8, alpha=0.4)
-    
-    # plt.text places the residue number at the top of the plot
-    # rotation=90 makes the text vertical; fontsize=8 keeps it small and neat
     plt.text(res, plt.ylim()[1] * 0.95, str(res), rotation=90, ha='center', va='top', fontsize=8, color='black', fontweight='bold')
 
-# -------- Formatting --------
-# Adds a title to the top of the plot
 plt.title("Combined RMSF Comparison with Active Site Residues Labelled", fontsize=14, fontweight='bold')
 
-# Labels the horizontal axis as the sequence of amino acids
 plt.xlabel("Residue Number", fontsize=12, fontweight='bold')
-
-# Labels the vertical axis as the deviation in Angstroms
 plt.ylabel("RMSF ($\AA$)", fontsize=12, fontweight='bold')
 
-# plt.legend adds a box to explain the colors of the lines
 plt.legend(loc="upper right", fontsize=10)
-
-# plt.grid adds a faint background grid to make reading values easier
 plt.grid(True, linestyle="--", alpha=0.3)
-
-# plt.tight_layout adjusts the plot so labels do not get cut off at the edges
 plt.tight_layout()
-
-# -------- Save and Show --------
-# os.makedirs ensures the output directory exists
 os.makedirs(output_dir, exist_ok=True)
 
-# Defines the specific path and filename for the final image
 output_file = f"{output_dir}/combined_rmsf_labelled.png"
-
-# plt.savefig exports the graph as a high-quality (300 DPI) image
 plt.savefig(output_file, dpi=300)
-
-# plt.show displays the final plot on your screen
 plt.show()
 
-# Prints a confirmation message once the file is saved
 print(f"Labelled RMSF Comparison plot successfully saved to: {output_file}")
 
