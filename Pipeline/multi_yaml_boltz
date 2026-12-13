@@ -1,12 +1,10 @@
-import os  # Import OS module to handle file path logic and directory creation
-import glob  # Import glob to automatically scan for all matching .yaml files
-import subprocess  # Import subprocess to execute the terminal system commands safely
+import os  
+import glob  
+import subprocess  
 
-# 1. Updated primary layout configurations
-YAML_DIR = "/home/s_rushali/Automated/02boltz2/inputs/yaml/psicose"  # Root directory to scan for .yaml files (with nested subfolders)
-BASE_OUT_DIR = "/home/s_rushali/Automated/02boltz2/output/psicose"  # Base output directory where all results will be organized by subfolder and job name
+YAML_DIR = "/path/.../02boltz2/inputs/yaml/psicose"  #similar runs were done for fructose
+BASE_OUT_DIR = "/path/.../02boltz2/output/psicose"  
 
-# 2. Recursively discover all .yaml files inside all nested subdirectories
 search_pattern = os.path.join(YAML_DIR, "**", "*.yaml")
 yaml_files = sorted(glob.glob(search_pattern, recursive=True))
 
@@ -19,23 +17,18 @@ def main():
         print("[ERROR] No .yaml files found in the directory! Please check your path. Exiting.")
         return
 
-    # Loop through each individual YAML file discovered by the recursive scanner
     for index, yaml_path in enumerate(yaml_files, start=1):
         filename = os.path.basename(yaml_path)
         job_name = filename.replace(".yaml", "")
         
-        # Extract the specific subfolder name that this file belongs to (e.g., '08_output01_10')
         parent_folder_name = os.path.basename(os.path.dirname(yaml_path))
-        
-        # Build clean mirroring output paths preserving subfolder group divisions
-        # Example: /home/s_rushali/Automated/02boltz2/output/fructose/08_output01_10/08_conc_01_08_0_model_0
+
         specific_out_dir = os.path.join(BASE_OUT_DIR, parent_folder_name, job_name)
         os.makedirs(specific_out_dir, exist_ok=True)
         
         print(f"--- [RUN {index}/{len(yaml_files)}] Batch Folder: {parent_folder_name} | Processing: {filename} ---")
         print(f"Target Output Folder: {specific_out_dir}")
         
-        # Build the exact command array required for execution (unchanged)
         command = [
             "boltz", "predict", yaml_path,
             "--use_msa_server",
@@ -48,13 +41,11 @@ def main():
         try:
             print("Executing Boltz command... (This may take a few minutes per sequence)")
             
-            # Execute the command in the active environment shell
             subprocess.run(command, check=True)
             
             print(f"[SUCCESS] Finished processing: {filename}\n")
             
         except subprocess.CalledProcessError as e:
-            # Captures any specific structural tool failures (e.g., MSA server timeouts)
             print(f"[ERROR] Boltz failed on file {filename} with return code {e.returncode}")
             print("Skipping to next file to prevent pipeline interruption...\n")
         except Exception as e:
