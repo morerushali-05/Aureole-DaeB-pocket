@@ -8,13 +8,25 @@ Computational analysis scripts, configuration files, and structural workflows su
 Outline the folder organisation.
 
 ## 2. Molecular Dynamics Analysis (`MDAnalysis`)
-
+- [ ] RMSD
+- [ ] RMSF
+- [ ] H-bonding
 
 ## 3. Data Visualization (`Matplotlib`)
+- [ ] RMSD
+- [ ] RMSF
+- [ ] RMSD Comparison between protein backbone and ligand
+- [ ] RMSF Comparison between protein backbones
+- [ ] H-bonding
+- [ ] Binding_affinity_plot
 
-
-## 4. Batch Processing Pipelines
-
+## 4. Batch Processing Pipelines (RFDifussion3 -> LigandMPNN -> Boltz2 -> gNINA)
+- [ ] cif_pdb
+- [ ] rfd3_ligandmpnn
+- [ ] separate_protein_ligand_pdb
+- [ ] boltz_inp_yaml
+- [ ] multi_yaml_boltz
+- [ ] multi_pdb_gnina
 
 ## 6. Dependencies & Environment
 Listing required Python packages, structural modeling tools, and software versions needed to reproduce the analyses.
