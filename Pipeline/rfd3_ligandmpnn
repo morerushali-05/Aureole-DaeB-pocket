@@ -1,122 +1,132 @@
 import os
-import glob
-import re
 import json
 import subprocess
+import glob
 
 # =============================================================================
 # PATH CONFIGURATIONS
 # =============================================================================
-RFD3_OUTPUT_DIR = "/home/s_rushali/Automated/00rfd3/input/output/run3"
-JSON_INPUT_DIR  = "/home/s_rushali/Automated/00rfd3/input/json"
-MPNN_OUTPUT_DIR = "/home/s_rushali/Automated/01ligandmpnn/output/run3"
+# Subfolders containing your freshly converted .pdb files
+MPNN_INPUT_DIR = "/home/s_rushali/Automated/01ligandmpnn/input"
+# The original location containing your individual model .json metadata sheets
+RFD3_RUN3_DIR  = "/home/s_rushali/Automated/00rfd3/input/output/run3"
+# Base destination path for sequence variations output
+BASE_OUTPUT_DIR = "/home/s_rushali/Automated/01ligandmpnn/output/run3"
+# Directory where LigandMPNN operates
+LIGAND_MPNN_DIR = "/opt/LigandMPNN"
 
-# Path to your LigandMPNN execution script (Adjust if your path/alias differs)
-LIGANDMPNN_SCRIPT = "python /home/s_rushali/LigandMPNN/run.py" 
+os.makedirs(BASE_OUTPUT_DIR, exist_ok=True)
 
-os.makedirs(MPNN_OUTPUT_DIR, exist_ok=True)
 
-def extract_fixed_residues_from_json(json_path):
+def parse_fixed_residues_from_model_json(json_path):
     """
-    Parses the RFD3 json config file to extract positions that must remain FIXED.
-    Converts data from {"A2": "A73"} format to LigandMPNN space-separated format: 'A73 A59 A9'
+    Parses all dynamic mapped entries inside the individual model's 
+    specific companion JSON file regardless of key indexing variations.
     """
     try:
-        with open(json_path, 'r') as f:
+        with open(json_path, "r") as f:
             data = json.load(f)
-        
-        # Pulling fixed mapping positions from diffused_index_map
+
         index_map = data.get("diffused_index_map", {})
-        fixed_positions = []
         
+        # Gather all residues listed under the mapping dictionary
+        mapped_residues = []
         for val in index_map.values():
-            # Clean string token if spaces exist
             clean_val = str(val).strip()
             if clean_val:
-                fixed_positions.append(clean_val)
-                
-        return " ".join(fixed_positions)
+                mapped_residues.append(clean_val)
+
+        if mapped_residues:
+            return " ".join(mapped_residues)
     except Exception as e:
-        print(f"Warning: Could not extract fixed positions from JSON {json_path}: {e}")
-        return ""
+        print(f" Error reading companion JSON text stream {os.path.basename(json_path)}: {e}")
+    return None
+
 
 def main():
-    print(" Running LigandMPNN Automation Layer Engine")
-    print("-" * 70)
+    print("Running Pair-Matched Model Level LigandMPNN Production Pipeline...")
+    print("-" * 80)
+
+    # 1. Read through your prepared PDB structure folders
+    subfolders = sorted([d for d in os.listdir(MPNN_INPUT_DIR) 
+                         if os.path.isdir(os.path.join(MPNN_INPUT_DIR, d))])
     
-    # 1. Gather all the unique generated folder targets from run3
-    rfd3_folders = sorted([d for d in os.listdir(RFD3_OUTPUT_DIR) 
-                          if os.path.isdir(os.path.join(RFD3_OUTPUT_DIR, d))])
-    
-    if not rfd3_folders:
-        print(f"Error: No output folders discovered in {RFD3_OUTPUT_DIR}")
+    if not subfolders:
+        print(f"No subfolders found inside input workspace path: {MPNN_INPUT_DIR}")
         return
 
-    print(f"Found {len(rfd3_folders)} structural output folders to process.\n")
+    print(f"[+] Found {len(subfolders)} subfolders to process.\n")
 
-    for folder_name in rfd3_folders:
-        # e.g., folder_name = '08_output01_10'
-        # Reverse map to locate the input JSON name: '08_conc_01.json'
-        json_basename = folder_name.replace('output', 'conc_').replace('_10', '.json')
-        json_path = os.path.join(JSON_INPUT_DIR, json_basename)
+    for folder_name in subfolders:
+        current_pdb_dir = os.path.join(MPNN_INPUT_DIR, folder_name)
+        current_rfd3_dir = os.path.join(RFD3_RUN3_DIR, folder_name)
         
-        if not os.path.exists(json_path):
-            print(f" Skipping folder {folder_name}: Corresponding config file {json_basename} not found.")
-            continue
-            
-        # 2. Extract fixed position motifs from JSON mapping
-        fixed_residues_str = extract_fixed_residues_from_json(json_path)
-        if not fixed_residues_str:
-            print(f" Warning: No fixed residues determined for {folder_name}. Whole sequence will redesign.")
-
-        # 3. Target the structural model files (.cif or .pdb) inside this specific folder
-        current_rfd3_dir = os.path.join(RFD3_OUTPUT_DIR, folder_name)
-        # RFd3 typically outputs .cif files. Change extension if your environment writes .pdb
-        backbone_files = glob.glob(os.path.join(current_rfd3_dir, "*.cif")) 
-        
-        if not backbone_files:
-            print(f" No structural .cif files found inside {folder_name}. Skipping.")
+        pdb_files = sorted(glob.glob(os.path.join(current_pdb_dir, "*.pdb")))
+        if not pdb_files:
+            print(f"[Skip] No converted .pdb files found inside {folder_name}. Skipping folder.")
             continue
 
-        # 4. Construct mirroring individual output destination path
-        current_mpnn_out_dir = os.path.join(MPNN_OUTPUT_DIR, folder_name)
-        os.makedirs(current_mpnn_out_dir, exist_ok=True)
+        specific_out_dir = os.path.join(BASE_OUTPUT_DIR, folder_name)
+        os.makedirs(specific_out_dir, exist_ok=True)
 
-        print(f" Launching Redesign Batch for: {folder_name}")
-        print(f"   Input Directory:  {current_rfd3_dir} ({len(backbone_files)} backbones)")
-        print(f"   Fixed Positions:  {fixed_residues_str if fixed_residues_str else 'None'}")
-        print(f"   Output Directory: {current_mpnn_out_dir}")
-        print("-" * 50)
+        print(f"\n" + "="*60)
+        print(f"[*] FOLDER PROCESSING BATCH: {folder_name}")
+        print(f"    PDB Source Workspace -> {current_pdb_dir} ({len(pdb_files)} structures)")
+        print(f"    Metadata Source Dir  -> {current_rfd3_dir}")
+        print(f"    Redesign Output Path -> {specific_out_dir}")
+        print("="*60)
 
-        # 5. Iterate and design sequence for each backbone variant model file
-        for backbone_path in backbone_files:
-            model_basename = os.path.basename(backbone_path)
-            model_name_no_ext = os.path.splitext(model_basename)[0]
+        # 2. Iterate over individual structural model files sequentially
+        for pdb_path in pdb_files:
+            pdb_basename = os.path.basename(pdb_path)
+            model_name_no_ext, _ = os.path.splitext(pdb_basename)
             
-            # Dedicated file path prefix for this specific model variant output sequences
-            output_prefix = os.path.join(current_mpnn_out_dir, f"{model_name_no_ext}_mpnn")
+            # Formulate the target location of its matching metadata twin file
+            # e.g., '08_conc_01_08_0_model_0.json' inside the original run3 subfolder area
+            matching_json_name = model_name_no_ext + ".json"
+            model_json_path = os.path.join(current_rfd3_dir, matching_json_name)
 
-            # Command array assembly for standard LigandMPNN execution
-            # --fixed_positions forces target binding-site residues to be saved from mutations
-            cmd = [
-                "python", "/home/s_rushali/LigandMPNN/run.py",
-                "--pdb_path", backbone_path,
-                "--out_folder", current_mpnn_out_dir,
-                "--fixed_positions", fixed_residues_str,
-                "--number_of_sequences", "8",
-                "--temperature", "0.1"
-            ]
-            
-            # NOTE: If LigandMPNN requires space-separated list as a single string 
-            # or separate array tags depending on your installation wrapper, 
-            # subprocess handles it natively via string execution arguments below:
-            try:
-                subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-            except subprocess.CalledProcessError as e:
-                print(f" Error processing model snapshot variant: {model_basename} (Code {e.returncode})")
+            if not os.path.exists(model_json_path):
+                print(f"    [Skip] Missing companion JSON metadata file for structure variant: {pdb_basename}")
                 continue
 
-        print(f" Success: Redesigned all sequence targets inside folder: {folder_name}\n")
+            # 3. Pull motif coordinates unique to this single structure variant
+            fixed_residues = parse_fixed_residues_from_model_json(model_json_path)
+            if not fixed_residues:
+                print(f"    [Skip] Empty or corrupt metadata mapping inside: {matching_json_name}")
+                continue
+
+            # 4. Construct terminal command args matching your target execution configuration
+            cmd_args = [
+                "python", "run.py",
+                "--model_type", "ligand_mpnn",
+                "--pdb_path", pdb_path,
+                "--out_folder", specific_out_dir,
+                "--ligand_mpnn_use_atom_context", "1",
+                "--fixed_residues", fixed_residues,
+                "--repack_everything", "0",              
+                "--pack_side_chains", "1",               
+                "--number_of_packs_per_design", "1",
+                "--pack_with_ligand_context", "1"        
+            ]
+
+            print(f"[>] Designing Structure: {pdb_basename} -> Motifs: {fixed_residues}")
+            
+            try:
+                # Execution layer passing calls securely into the installation path
+                subprocess.run(cmd_args, cwd=LIGAND_MPNN_DIR, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except subprocess.CalledProcessError as e:
+                print(f"    [-] LigandMPNN execution fault on variant entry: {pdb_basename} (Code {e.returncode})")
+                continue
+
+        print(f"[+] Successfully finished sequence redesign batch for folder: {folder_name}")
+
+    print("\n[Pipeline Complete] All structural profiles updated and sequence variations mapped.")
+
+
+if __name__ == "__main__":
+    main()
+
 
     print(" [Pipeline Complete] Sequence Redesign Grid Complete for all folders.")
 
