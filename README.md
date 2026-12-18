@@ -20,7 +20,8 @@ Outline the folder organisation.
 - [ ] H-bonding
 - [ ] Binding_affinity_plot
 
-## 4. Batch Processing Pipelines (RFDifussion3 -> LigandMPNN -> Boltz2 -> gNINA)
+## 4. Molecule-specific Binders Design
+## Batch Processing Pipeline (RFDifussion3 -> LigandMPNN -> Boltz2 -> gNINA)
 - [ ] cif_pdb
 - [ ] rfd3_ligandmpnn
 - [ ] separate_protein_ligand_pdb
