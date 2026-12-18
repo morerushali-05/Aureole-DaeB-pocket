@@ -30,7 +30,7 @@ Outline the folder organisation.
 - [ ] multi_yaml_boltz
 - [ ] multi_pdb_gnina
 
-***Note*** *: There were several scripts where allulose was also consider to run and compare depending on file location script changes a bit*
+***Note*** *: There were several scripts where allulose was also consider to run and compare depending on file location, script changes a bit*
 
 ## 6. Dependencies & Environment
 ### Third-Party Python Packages
